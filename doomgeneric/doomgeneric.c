@@ -5,6 +5,8 @@
 #include "doomgeneric.h"
 
 uint32_t* DG_ScreenBuffer = 0;
+int DOOMGENERIC_RESX = 640;
+int DOOMGENERIC_RESY = 400;
 
 void M_FindResponseFile(void);
 void D_DoomMain (void);

@@ -24,8 +24,13 @@
 #include <time.h>      // time
 #include <unistd.h>    // usleep
 
-#define KINDLE_RESX 600
-#define KINDLE_RESY 800
+typedef unsigned long u64;
+typedef unsigned int u32;
+typedef unsigned short u16;
+typedef unsigned char u8;
+
+extern u32 MX;     // xres (visible)
+extern u32 MY;     // yres (visible)
 
 #ifdef X_PC
 #include <X11/XKBlib.h>
@@ -33,14 +38,9 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 
-#define KINDLE_FB_RES_X (600 + 8)
-#define KINDLE_FB_RES_Y (800 + 8)
+#define KINDLE_FB_RES_X (MX + 8)
+#define KINDLE_FB_RES_Y (MY + 8)
 #endif
-
-typedef unsigned long u64;
-typedef unsigned int u32;
-typedef unsigned short u16;
-typedef unsigned char u8;
 
 //----- eink definitions from eink_fb.h and mxcfb.h -----
 
@@ -82,12 +82,12 @@ struct mxcfb_update_data51 {
 enum GMLIB_op { GMLIB_INIT, GMLIB_CLOSE, GMLIB_UPDATE, GMLIB_VSYNC };
 
 //----- function prototypes -----
-void gmplay8(void);
 int getmsec(void);
 int gmlib(int);
 void gm_show_fb(unsigned char *fbt);
-int main_gmplay(void);
+void gm_init_tables(void);
 
-#define FBSIZE (600 / 8 * 800)
+extern u8 dither_table[8][8];
+extern u8 grey_to_norm[256];
 
 #endif

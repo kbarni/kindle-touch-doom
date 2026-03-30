@@ -36,175 +36,54 @@ static unsigned char *colorFb = NULL;
 // https://www.mobileread.com/forums/showthread.php?p=2074379#post2074379
 // the original copyright header can be seen below:
 
-//====================================================
-// raw2gmv 1.0a - raw to geekmaster video transcoder
-// Copyright (C) 2012 by geekmaster, with MIT license:
-// http://www.opensource.org/licenses/mit-license.php
-//----------------------------------------------------
-static void preprocessFrame(unsigned char * frame, unsigned char * outFrame) {
-  unsigned char o, to, tb;
-  unsigned int x, y, xi, yi, c = 250, b = 120; // c=contrast, b=brightness
-  for (y = 0; y < KINDLE_RESY; y++) {
-      xi = y;
-      tb = 0;
-      for (x = 0; x < KINDLE_RESX; x++) {
-        yi = 599 - x;
-        o = x ^ y;
-        to = (y >> 2 & 1 | o >> 1 & 2 | y << 1 & 4 | o << 2 & 8 | y << 4 & 16 |
-              o << 5 & 32) -
-                 (frame[yi * KINDLE_RESY + xi] * 63 + b) / c >>
-             8;
-        tb = (tb >> 1) | (to & 128);
-        if (7 == (x & 7)) {
-          *outFrame = tb;
-          outFrame++;
-          tb = 0;
-        }
-      }
-    }
-}
+u8 dither_table[8][8];
+u8 grey_to_norm[256];
 
-#ifdef X_PC
-static void showFrame() {
-  int x = 0;
-  int y = 0;
-  unsigned char *currentColorPixel = colorFb;
-  unsigned char *currentMonochromePixel = fb0;
-  for (y = 0; y < KINDLE_FB_RES_Y; y++) {
-    for (x = 0; x < KINDLE_FB_RES_X; x++) {
-      currentColorPixel[0] = *currentMonochromePixel;
-      currentColorPixel[1] = *currentMonochromePixel;
-      currentColorPixel[2] = *currentMonochromePixel;
-      currentMonochromePixel++;
-      currentColorPixel += 4;
+void gm_init_tables(void) {
+  int x, y, grey;
+  for (y = 0; y < 8; y++) {
+    for (x = 0; x < 8; x++) {
+      int o = x ^ y;
+      dither_table[y][x] = (y >> 2 & 1 | o >> 1 & 2 | y << 1 & 4 | o << 2 & 8 |
+                            y << 4 & 16 | o << 5 & 32);
     }
   }
 
-  if (s_Display) {
-    while (XPending(s_Display) > 0) {
-      XEvent e;
-      XNextEvent(s_Display, &e);
-    }
-
-    XPutImage(s_Display, s_Window, s_Gc, s_Image, 0, 0, 0, 0, KINDLE_FB_RES_X, KINDLE_FB_RES_Y);
-  }
-}
-
-static void initWindow() {
-  s_Display = XOpenDisplay(NULL);
-
-  int s_Screen = DefaultScreen(s_Display);
-
-  int blackColor = BlackPixel(s_Display, s_Screen);
-  int whiteColor = WhitePixel(s_Display, s_Screen);
-
-  XSetWindowAttributes attr;
-  memset(&attr, 0, sizeof(XSetWindowAttributes));
-  attr.event_mask = ExposureMask | KeyPressMask;
-  attr.background_pixel = BlackPixel(s_Display, s_Screen);
-
-  int depth = DefaultDepth(s_Display, s_Screen);
-
-  s_Window = XCreateSimpleWindow(s_Display, DefaultRootWindow(s_Display), 0, 0,
-                                 KINDLE_FB_RES_X, KINDLE_FB_RES_Y, 0, blackColor, blackColor);
-
-  const char windowTitle[] = "Kindle Framebuffer Preview";
-  XChangeProperty(s_Display, s_Window, XA_WM_NAME, XA_STRING, 8,
-                  PropModeReplace, windowTitle, strlen(windowTitle));
-
-  XSelectInput(s_Display, s_Window,
-               StructureNotifyMask | KeyPressMask | KeyReleaseMask);
-
-  XMapWindow(s_Display, s_Window);
-
-  s_Gc = XCreateGC(s_Display, s_Window, 0, NULL);
-
-  XSetForeground(s_Display, s_Gc, whiteColor);
-
-  while (1) {
-    XEvent e;
-    XNextEvent(s_Display, &e);
-    if (e.type == MapNotify) {
-      break;
-    }
-  }
-
-  Visual *visual = DefaultVisual(s_Display, s_Screen);
-
-  s_Image = XCreateImage(s_Display, visual, depth, ZPixmap, 0, colorFb, KINDLE_FB_RES_X,
-                         KINDLE_FB_RES_Y, 32, 0);
-}
-#endif
-
-//==================================
-// gmplay8 - play video on 8-bit fb0
-//----------------------------------
-void gmplay8(void) {
-  u32 i, x, y, b, fbsize = FBSIZE;
-  u8 fbt[FBSIZE];
-  while (fread(fbt, fbsize, 1, stdin)) {
-    teu += 130; // teu: next update time
-    if (getmsec() > teu + 1000) {
-      continue;         // drop frame if > 1 sec behind
-    }
-    gmlib(GMLIB_VSYNC); // wait for fb0 ready
-    for (y = 0; y < 800; y++)
-      for (x = 0; x < 600; x += 8) {
-        b = fbt[600 / 8 * y + x / 8];
-        i = y * fs + x;
-        fb0[i] = (b & 1) * 255;
-        b >>= 1;
-        fb0[i + 1] = (b & 1) * 255;
-        b >>= 1;
-        fb0[i + 2] = (b & 1) * 255;
-        b >>= 1;
-        fb0[i + 3] = (b & 1) * 255;
-        b >>= 1;
-        fb0[i + 4] = (b & 1) * 255;
-        b >>= 1;
-        fb0[i + 5] = (b & 1) * 255;
-        b >>= 1;
-        fb0[i + 6] = (b & 1) * 255;
-        b >>= 1;
-        fb0[i + 7] = (b & 1) * 255;
-      }
-    fc++;
-    gmlib(GMLIB_UPDATE);
+  // Contrast enhancement:
+  // Map [BLACK_POINT, WHITE_POINT] to [0, 63] for the dither threshold.
+  const int BLACK_POINT = 0; // Anything below this is pure black
+  const int WHITE_POINT = 210; // Anything above this is pure white
+  for (grey = 0; grey < 256; grey++) {
+    int v = (grey - BLACK_POINT) * 63 / (WHITE_POINT - BLACK_POINT);
+    if (v < 0)
+      v = 0;
+    if (v > 63)
+      v = 63;
+    grey_to_norm[grey] = (u8)v;
   }
 }
 
 void gm_show_fb(unsigned char *frame) {
-  u8 fbt[FBSIZE];
-  preprocessFrame(frame, fbt);
+  unsigned int x, y, xi, yi;
+  u8 grey, norm;
 
-  unsigned int i, x, y, b, fbsize = (400 / 8 * 640);
+  gmlib(GMLIB_VSYNC);
 
-  // teu += 130; // teu: next update time
-  // if (getmsec() > teu + 1000) {
-  //   printf("Skip frame\n");
-  //   return;         // drop frame if > 1 sec behind
-  // }
-  gmlib(GMLIB_VSYNC); // wait for fb0 ready
-  for (y = 0; y < 800; y++)
-    for (x = 0; x < 600; x += 8) {
-      b = fbt[600 / 8 * y + x / 8];
-      i = y * fs + x;
-      fb0[i] = (b & 1) * 255;
-      b >>= 1;
-      fb0[i + 1] = (b & 1) * 255;
-      b >>= 1;
-      fb0[i + 2] = (b & 1) * 255;
-      b >>= 1;
-      fb0[i + 3] = (b & 1) * 255;
-      b >>= 1;
-      fb0[i + 4] = (b & 1) * 255;
-      b >>= 1;
-      fb0[i + 5] = (b & 1) * 255;
-      b >>= 1;
-      fb0[i + 6] = (b & 1) * 255;
-      b >>= 1;
-      fb0[i + 7] = (b & 1) * 255;
+  // Optimized single-pass rendering:
+  // yi/xi are indices into the source 'frame' (which is RENDER_RESX x
+  // RENDER_RESY). x/y are indices into the Kindle framebuffer 'fb0' (MX x MY).
+  // This loop order ensures linear reads from source RAM for cache efficiency.
+  for (yi = 0; yi < MX; yi++) {
+    x = (MX - 1) - yi;
+    for (xi = 0; xi < MY; xi++) {
+      y = xi;
+      grey = frame[yi * MY + xi];
+      norm = grey_to_norm[grey];
+      // Order of dither_table is [y&7][x&7] to match spatial dithering.
+      fb0[y * fs + x] = (dither_table[y & 7][x & 7] < norm) ? 255 : 0;
     }
+  }
+
   fc++;
   gmlib(GMLIB_UPDATE);
 }
@@ -214,20 +93,22 @@ void gm_show_fb(unsigned char *frame) {
 // op (init, update, vsync, close)
 //------------------------------------
 int gmlib(int op) {
-  static struct update_area_t ua = {0, 0, 600, 800, 21, NULL};
+  static struct update_area_t ua = {0, 0, 0, 0, 21, NULL};
   static struct mxcfb_update_data ur = {
-      {0, 0, 600, 800}, 257, 0, 1, 0x1001, 0, {0, 0, 0, {0, 0, 0, 0}}};
+      {0, 0, 0, 0}, 257, 0, 1, 0x1001, 0, {0, 0, 0, {0, 0, 0, 0}}};
   static struct mxcfb_update_data51 ur51 = {
-      {0, 0, 600, 800}, 257, 0, 1, 0, 0, 0x1001, 0, {0, 0, 0, {0, 0, 0, 0}}};
+      {0, 0, 0, 0}, 257, 0, 1, 0, 0, 0x1001, 0, {0, 0, 0, {0, 0, 0, 0}}};
   static int eupcode;
   static void *eupdata = NULL;
   struct fb_var_screeninfo screeninfo;
   if (GMLIB_INIT == op) {
     #ifdef X_PC
+    MX = 1200;
+    MY = 1600;
     ppb = 1;
-    fs = 608;
-    fb0 = malloc(KINDLE_FB_RES_X * KINDLE_FB_RES_Y);
-    colorFb = malloc(KINDLE_FB_RES_X * KINDLE_FB_RES_Y * 4);
+    fs = MX + 8;
+    fb0 = malloc(MX * MY);
+    colorFb = malloc(MX * MY * 4);
     initWindow();
     #else
     teu = getmsec();
@@ -242,6 +123,8 @@ int gmlib(int op) {
     ua.y2 = MY;
     ur.update_region.width = MX;
     ur.update_region.height = MY;
+    ur51.update_region.width = MX;
+    ur51.update_region.height = MY;
     fb0 = (u8 *)mmap(0, MY * fs, PROT_READ | PROT_WRITE, MAP_SHARED, fdFB,
                      0); // map fb0
     if (VY > MY) {
@@ -286,39 +169,22 @@ int gmlib(int op) {
     munmap(fb0, MY * fs);
     close(fdFB);
     #endif
-  } else {
+    } else {
     return -1;
-  }
-  return 0;
-}
-//====================================
-// getmsec - get msec since first call
-// (tick counter wraps every 12 days)
-//------------------------------------
-int getmsec(void) {
-  int tc;
-  static int ts = 0;
-  struct timeval tv;
-  gettimeofday(&tv, NULL);
-  tc = tv.tv_usec / 1000 + 1000 * (0xFFFFF & tv.tv_sec);
-  if (0 == ts)
+    }
+    return 0;
+    }
+    //====================================
+    // getmsec - get msec since first call
+    // (tick counter wraps every 12 days)
+    //------------------------------------
+    int getmsec(void) {
+    int tc;
+    static int ts = 0;
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    tc = tv.tv_usec / 1000 + 1000 * (0xFFFFF & tv.tv_sec);
+    if (0 == ts)
     ts = tc;
-  return tc - ts;
-}
-//==================
-// main - start here
-//------------------
-int main_gmplay(void) {
-  int i;
-  gmlib(GMLIB_INIT);
-  if (ppb - 1) {
-    printf("Screen type supported!\n");
-  } else {
-    gmplay8();
-  }
-  i = getmsec() / 100;
-  printf("%d frames in %0.1f secs = %2.1f FPS\n", fc, (double)i / 10.0,
-         (double)fc * 10.0 / i);
-  gmlib(GMLIB_CLOSE);
-  return 0;
-}
+    return tc - ts;
+    }

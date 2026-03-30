@@ -22,19 +22,16 @@ static int s_Screen = 0;
 static GC s_Gc = 0;
 static XImage *s_Image = NULL;
 
-#define RENDER_RESX KINDLE_RESY
-#define RENDER_RESY KINDLE_RESX
+int RENDER_RESX = 0;
+int RENDER_RESY = 0;
 
 #ifdef KINDLE
-#define WINDOW_RESX KINDLE_RESX
-#define WINDOW_RESY KINDLE_RESY
+#define WINDOW_RESX MX
+#define WINDOW_RESY MY
 #else
 #define WINDOW_RESX RENDER_RESX
 #define WINDOW_RESY RENDER_RESY
 #endif
-
-#define WINDOW_RESX RENDER_RESX
-#define WINDOW_RESY RENDER_RESY
 
 #define CENTER_OFFSET_X ((RENDER_RESX - DOOMGENERIC_RESX) / 2)
 #define CENTER_OFFSET_Y ((RENDER_RESY - DOOMGENERIC_RESY) / 2)
@@ -393,31 +390,59 @@ void addButton(ButtonId id, int x, int y, int width, int height,
 }
 
 int main(int argc, char **argv) {
+  gmlib(GMLIB_INIT);
+  gm_init_tables();
+
+  RENDER_RESX = MY;
+  RENDER_RESY = MX;
+
+  DOOMGENERIC_RESX = RENDER_RESX;
+  DOOMGENERIC_RESY = RENDER_RESY;
+
   greyScaleBuffer = malloc(RENDER_RESX * RENDER_RESY);
+  memset(greyScaleBuffer, 0, RENDER_RESX * RENDER_RESY);
 #ifdef X_PC
   displayBuffer = malloc(RENDER_RESX * RENDER_RESY * 4);
   memset(displayBuffer, 0, RENDER_RESX * RENDER_RESY * 4);
 #endif
 
 #ifdef KINDLE
-  printf("Compiled for Kindle!\n");
+  printf("Compiled for Kindle! Resolution: %dx%d\n", MX, MY);
 #endif
 #ifdef X_PC
   printf("Compiled for PC!\n");
 #endif
 
-  addButton(BTN_ENTER, 380, 505, 40, 40, KEY_ENTER);
-  addButton(BTN_ESCAPE, 20, 20, 40, 40, KEY_ESCAPE);
-  addButton(BTN_LEFT, 20, 500, 40, 40, KEY_LEFTARROW);
-  addButton(BTN_RIGHT, 100, 500, 40, 40, KEY_RIGHTARROW);
-  addButton(BTN_UP, 60, 460, 40, 40, KEY_UPARROW);
-  addButton(BTN_DOWN, 60, 540, 40, 40, KEY_DOWNARROW);
-  addButton(BTN_FIRE, 740, 500, 40, 40, KEY_FIRE);
-  addButton(BTN_USE, 690, 500, 40, 40, KEY_USE);
-  addButton(BTN_Y, 355, 550, 40, 20, 'y');
-  addButton(BTN_N, 405, 550, 40, 20, 'n');
+  int s = (RENDER_RESX > 800 || RENDER_RESY > 600) ? 3 : 1;
+  int bSize = 40 * s;
+  int bSizeSmall = 20 * s;
+  int margin = 20 * s;
 
-  gmlib(GMLIB_INIT);
+  addButton(BTN_ESCAPE, margin, margin, bSize, bSize, KEY_ESCAPE);
+
+  // D-Pad
+  addButton(BTN_LEFT, margin, RENDER_RESY - bSize * 2 - margin, bSize, bSize,
+            KEY_LEFTARROW);
+  addButton(BTN_RIGHT, margin + bSize * 2, RENDER_RESY - bSize * 2 - margin,
+            bSize, bSize, KEY_RIGHTARROW);
+  addButton(BTN_UP, margin + bSize, RENDER_RESY - bSize * 3 - margin, bSize,
+            bSize, KEY_UPARROW);
+  addButton(BTN_DOWN, margin + bSize, RENDER_RESY - bSize - margin, bSize, bSize,
+            KEY_DOWNARROW);
+
+  // Action buttons
+  addButton(BTN_FIRE, RENDER_RESX - bSize - margin,
+            RENDER_RESY - bSize * 2 - margin, bSize, bSize, KEY_FIRE);
+  addButton(BTN_USE, RENDER_RESX - bSize * 2 - margin - 10 * s,
+            RENDER_RESY - bSize * 2 - margin, bSize, bSize, KEY_USE);
+
+  // Menu / Dialog buttons
+  addButton(BTN_ENTER, RENDER_RESX / 2 - bSize / 2,
+            RENDER_RESY - bSize - margin * 2, bSize, bSize, KEY_ENTER);
+  addButton(BTN_Y, RENDER_RESX / 2 - bSize - 5 * s,
+            RENDER_RESY - bSizeSmall - margin, bSize, bSizeSmall, 'y');
+  addButton(BTN_N, RENDER_RESX / 2 + 5 * s, RENDER_RESY - bSizeSmall - margin,
+            bSize, bSizeSmall, 'n');
 
   doomgeneric_Create(argc, argv);
 
