@@ -51,6 +51,18 @@ The output binary will now be at the path `./doomgeneric/doomgeneric_kindle` and
 
 To use it in the KUAL extension, rename it to `doom` and copy it into the directory `./kual_extension` like so: `mv doomgeneric/doomgeneric_kindle kual_extension/doom`. Then copy the entire `kual_extension` directory into the `extensions` directory of your jailbroken Kindle and name it `Doom`.
 
+#### Grayscale build
+
+The default build uses ordered dithering to pure black & white with a fast waveform mode, giving the best frame rate.
+
+There is also an optional **grayscale** build that renders 16 shades of gray using the e-ink display's native GC16 waveform mode. The image quality is higher but screen refreshes are significantly slower (~700 ms per frame).
+
+To build the grayscale version, pass the `grayscale` target instead of the default:
+
+- With Docker: `docker run --rm -v ./doomgeneric:/source "himbeer/kindle-touch-doom" -c "cd /source && make clean && make grayscale"`
+- Or with the shell script: `./toolchain/docker-build.sh` followed by `make grayscale` inside the container
+- The output binary will be at `./doomgeneric/doomgeneric_kindle_gray`
+
 ### Compile for PC
 
 In order to make debugging easier, there is a PC version that opens two windows to simulate the Kindle screen.

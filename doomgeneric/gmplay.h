@@ -48,6 +48,17 @@ extern u32 MY;     // yres (visible)
 #define EU50 0x4040462e
 #define EU51 0x4048462e
 
+// Waveform modes: DU = fast B&W only, GC16 = full 16-shade grayscale (slow)
+#define WAVEFORM_MODE_DU   1
+#define WAVEFORM_MODE_GC16 2
+#define WAVEFORM_MODE_AUTO 257
+
+#ifdef GRAYSCALE
+#define WAVEFORM_MODE WAVEFORM_MODE_GC16
+#else
+#define WAVEFORM_MODE WAVEFORM_MODE_AUTO
+#endif
+
 struct update_area_t {
   int x1, y1, x2, y2, which_fx;
   u8 *buffer;

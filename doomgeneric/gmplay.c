@@ -65,7 +65,7 @@ void gm_init_tables(void) {
 
 void gm_show_fb(unsigned char *frame) {
   unsigned int x, y, xi, yi;
-  u8 grey, norm;
+  u8 grey;
 
   gmlib(GMLIB_VSYNC);
 
@@ -78,9 +78,14 @@ void gm_show_fb(unsigned char *frame) {
     for (xi = 0; xi < MY; xi++) {
       y = xi;
       grey = frame[yi * MY + xi];
-      norm = grey_to_norm[grey];
-      // Order of dither_table is [y&7][x&7] to match spatial dithering.
-      fb0[y * fs + x] = (dither_table[y & 7][x & 7] < norm) ? 255 : 0;
+#ifdef GRAYSCALE
+      // Quantize 0-255 to 16 levels (0x00, 0x11, ..., 0xFF) for the e-ink
+      // display's native 4-bit grayscale. GC16 waveform mode handles the rest.
+      fb0[y * fs + x] = (grey >> 4) * 17;
+#else
+      // Ordered dither to pure B&W for fast DU waveform mode.
+      fb0[y * fs + x] = (dither_table[y & 7][x & 7] < grey_to_norm[grey]) ? 255 : 0;
+#endif
     }
   }
 
@@ -95,9 +100,9 @@ void gm_show_fb(unsigned char *frame) {
 int gmlib(int op) {
   static struct update_area_t ua = {0, 0, 0, 0, 21, NULL};
   static struct mxcfb_update_data ur = {
-      {0, 0, 0, 0}, 257, 0, 1, 0x1001, 0, {0, 0, 0, {0, 0, 0, 0}}};
+      {0, 0, 0, 0}, WAVEFORM_MODE, 0, 1, 0x1001, 0, {0, 0, 0, {0, 0, 0, 0}}};
   static struct mxcfb_update_data51 ur51 = {
-      {0, 0, 0, 0}, 257, 0, 1, 0, 0, 0x1001, 0, {0, 0, 0, {0, 0, 0, 0}}};
+      {0, 0, 0, 0}, WAVEFORM_MODE, 0, 1, 0, 0, 0x1001, 0, {0, 0, 0, {0, 0, 0, 0}}};
   static int eupcode;
   static void *eupdata = NULL;
   struct fb_var_screeninfo screeninfo;
