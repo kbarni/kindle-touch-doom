@@ -38,6 +38,7 @@ int RENDER_RESY = 0;
 
 #define XY_TOINDEX(x, y) ((y)*RENDER_RESX + (x))
 
+static bool s_HideButtons = false;
 uint8_t *greyScaleBuffer = 0;
 #ifdef X_PC
 uint8_t *displayBuffer = 0;
@@ -315,15 +316,17 @@ void DG_DrawFrame() {
       }
     }
 
-    for (y = 0; y < RENDER_RESY; y++) {
-      for (x = 0; x < RENDER_RESX; x++) {
-        for (i = 0; i < BUTTON_COUNT; i++) {
-          if ((x > buttons[i].x && x < (buttons[i].x + buttons[i].width)) &&
-              (y > buttons[i].y && y < (buttons[i].y + buttons[i].height))) {
-            if (buttons[i].isPressed) {
-              greyScaleBuffer[XY_TOINDEX(x, y)] = 128;
-            } else {
-              greyScaleBuffer[XY_TOINDEX(x, y)] = 255;
+    if (!s_HideButtons) {
+      for (y = 0; y < RENDER_RESY; y++) {
+        for (x = 0; x < RENDER_RESX; x++) {
+          for (i = 0; i < BUTTON_COUNT; i++) {
+            if ((x > buttons[i].x && x < (buttons[i].x + buttons[i].width)) &&
+                (y > buttons[i].y && y < (buttons[i].y + buttons[i].height))) {
+              if (buttons[i].isPressed) {
+                greyScaleBuffer[XY_TOINDEX(x, y)] = 128;
+              } else {
+                greyScaleBuffer[XY_TOINDEX(x, y)] = 255;
+              }
             }
           }
         }
@@ -443,6 +446,12 @@ int main(int argc, char **argv) {
             RENDER_RESY - bSizeSmall - margin, bSize, bSizeSmall, 'y');
   addButton(BTN_N, RENDER_RESX / 2 + 5 * s, RENDER_RESY - bSizeSmall - margin,
             bSize, bSizeSmall, 'n');
+
+  for (int i = 1; i < argc; i++) {
+    if (strcmp(argv[i], "-hidebuttons") == 0) {
+      s_HideButtons = true;
+    }
+  }
 
   doomgeneric_Create(argc, argv);
 
