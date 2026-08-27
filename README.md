@@ -28,6 +28,55 @@ For discussions, see [this thread on the MobileRead forums](https://www.mobilere
 
 ![Controls for Doom running on Kindle](screenshots/controls.png)
 
+### Sound
+
+Sound plays through the Kindle's own GStreamer stack, which is what
+drives the bluetooth audio path, so pair a bluetooth speaker or headphones
+first — the Kindle has no speaker of its own.
+
+Nothing needs to be configured: the game mixes its sound effects into a FIFO
+(`/tmp/doom-audio-pipe`) and starts a GStreamer pipeline that plays it back
+through the firmware's `mixersink`:
+
+```
+filesrc location=/tmp/doom-audio-pipe ! <raw 16 bit stereo audio> ! queue ! mixersink
+```
+
+GStreamer is loaded at runtime, so the same binary works on models with
+GStreamer 0.10 and on newer ones with GStreamer 1.0. If neither can be
+loaded, the game falls back to the external `gst-launch` tool, and if that is
+missing too it simply runs without sound.
+
+### Music
+
+Doom's music is MUS/MIDI, and the Kindle's GStreamer has no MIDI decoder, so
+the game synthesises the music itself: MUS lumps are converted to MIDI and
+played through a SoundFont with [TinySoundFont](https://github.com/schellingb/TinySoundFont),
+into the same mixer as the sound effects.
+
+This needs a SoundFont file. Put `simple.sf2` (the TimGM6mb General MIDI
+soundfont shipped with this repository) next to the `doom` binary, ie. in
+`/mnt/us/extensions/doom/` for the KUAL extension. Without it the game runs
+with sound effects only and says so at startup.
+
+Synthesis is the most expensive thing the port does per sample, so music is
+rendered at half the output rate by default and interpolated up; `-musicrate`
+raises that, and `-nomusic` turns music off entirely if it costs too many
+frames.
+
+The following command line parameters are available for troubleshooting:
+
+| Parameter | Description |
+| --- | --- |
+| `-nosound` / `-nosfx` / `-nomusic` | Disable all sound, the sound effects, or the music |
+| `-audiopipe <path>` | Path of the FIFO used to reach GStreamer (default `/tmp/doom-audio-pipe`) |
+| `-samplerate <rate>` | Sample rate sent to GStreamer (default 44000) |
+| `-audiopipeline <description>` | Replace the pipeline above, in `gst-launch` syntax. It has to read from the FIFO |
+| `-gstlaunch` | Use the external `gst-launch` tool instead of the GStreamer library |
+| `-soundfont <path>` | SoundFont used for the music (default `simple.sf2` next to the binary) |
+| `-musicrate <rate>` | Rate the music is synthesised at (default: half the output rate) |
+| `-musicgain <db>` | Gain applied to the music, in decibels (default -6, which leaves headroom for the sound effects) |
+
 ## Compilation Instructions
 
 ### Compile for Kindle
@@ -79,5 +128,7 @@ You should now see two windows like this:
 
 - Doomgeneric: [ozkl on GitHub](https://github.com/ozkl/doomgeneric)
 - Framebuffer Display & Dithering Code: [geekmaster on the MobileRead Forums](https://www.mobileread.com/forums/showthread.php?t=177455)
+- Music Synthesiser: [TinySoundFont and TinyMidiLoader by Bernhard Schelling](https://github.com/schellingb/TinySoundFont)
+- General MIDI SoundFont: TimGM6mb by Tim Brechbill
 - C Compiler Toolchain: [KMC Kindle SDK](https://github.com/KindleModding/kindle-sdk) & [KOReader cross-compile toolchains](https://github.com/koreader/koxtoolchain)
 - Finger Icon: [inspire-studio on Pixabay](https://pixabay.com/vectors/touch-digital-icon-finger-press-6602643/)

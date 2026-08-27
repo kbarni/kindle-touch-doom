@@ -18,10 +18,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#ifdef FEATURE_SOUND
-#include <SDL_mixer.h>
-#endif
-
 #include "config.h"
 #include "doomfeatures.h"
 #include "doomtype.h"
@@ -64,8 +60,8 @@ int snd_sfxdevice = SNDDEVICE_SB;
 
 extern void I_InitTimidityConfig(void);
 #ifdef FEATURE_SOUND
-extern sound_module_t* DG_sound_module;
-extern music_module_t* DG_music_module;
+extern sound_module_t DG_sound_module;
+extern music_module_t DG_music_module;
 #endif
 extern sound_module_t sound_pcsound_module;
 extern music_module_t music_opl_module;
@@ -412,8 +408,10 @@ boolean I_MusicIsPlaying(void)
 
 void I_BindSoundVariables(void)
 {
+#ifdef FEATURE_LIBSAMPLERATE
     extern int use_libsamplerate;
     extern float libsamplerate_scale;
+#endif
 
     M_BindVariable("snd_musicdevice",   &snd_musicdevice);
     M_BindVariable("snd_sfxdevice",     &snd_sfxdevice);
@@ -426,7 +424,7 @@ void I_BindSoundVariables(void)
     M_BindVariable("snd_samplerate",    &snd_samplerate);
     M_BindVariable("snd_cachesize",     &snd_cachesize);
 
-#ifdef FEATURE_SOUND
+#ifdef FEATURE_LIBSAMPLERATE
     M_BindVariable("use_libsamplerate",   &use_libsamplerate);
     M_BindVariable("libsamplerate_scale", &libsamplerate_scale);
 #endif

@@ -20,7 +20,9 @@
 #ifndef __I_SWAP__
 #define __I_SWAP__
 
-#ifdef FEATURE_SOUND
+// SDL is not used by this port; the plain byte swapping below is used
+// instead.
+#ifdef HAVE_SDL_ENDIAN
 
 #include <SDL_endian.h>
 
@@ -62,7 +64,7 @@
 
 #define SYS_LITTLE_ENDIAN
 
-#endif /* FEATURE_SOUND */
+#endif /* HAVE_SDL_ENDIAN */
 
 #endif
 
