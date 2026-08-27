@@ -8,21 +8,19 @@ For discussions, see [this thread on the MobileRead forums](https://www.mobilere
 
 ![Doom running on Kindle](screenshots/kindle.png)
 
-## Compatibility
+## Features
 
-- Only tested on [KT3](https://wiki.mobileread.com/wiki/Kindle_Serial_Numbers)
-- Should work on other [KT](https://wiki.mobileread.com/wiki/Kindle_Serial_Numbers) models [with the same 600 × 800 screen](https://en.wikipedia.org/wiki/Amazon_Kindle#Specifications)
-- Will currently not work on the higher-res Paperwhite models
+- **Kindle models**: Should work on Kindle touch models (KindlePW2 and KindleHF) architectures
+- **Graphics**: All device resolutions of supported. Uses fast A2 redraw mode with dithering.
+- **Sound**:  connect a bluetooth headphone or speaker.
+- **Controls**: Control overlay on the screen. It can be used with Bluetooth keyboard/mouse using the Kindle-HID-passthrough library. However this disables the sound devices.
 
 ## Installation Instructions
 
-1. [Jailbreak](https://www.mobileread.com/forums/showthread.php?t=320564) your Kindle
-2. Install the [KUAL](https://www.mobileread.com/forums/showthread.php?t=203326) extension by unzipping the [GitHub release](https://github.com/HimbeersaftLP/kindle-touch-doom/releases) into the `extensions` folder on your Kindle.
-    - for Kindle firmware versions below 5.16.3, choose the release with `armel` in the file name
-    - for Kindle firmware versions 5.16.3 and above, choose the release with `armhf` in the file name
-3. Put your `doom.wad` into the folder of this extension.
-4. Launch using KUAL
-5. To exit, press the `ESC` on-screen button, select "Quit Game", then `Enter`, then `Y` (see below for the button locations)
+1. [Jailbreak](https:/kindlemodding.org) your Kindle
+2. Install the [KUAL](https://www.mobileread.com/forums/showthread.php?t=203326) extension by unzipping the [GitHub release](https://github.com/kbarni/kindle-touch-doom/releases) into the `extensions` folder on your Kindle.
+3. Launch using KUAL
+4. To exit, press the `ESC` on-screen button, select "Quit Game", then `Enter`, then `Y` (see below for the button locations)
 
 ### Controls
 
@@ -34,10 +32,6 @@ Sound plays through the Kindle's own GStreamer stack, which is what
 drives the bluetooth audio path, so pair a bluetooth speaker or headphones
 first — the Kindle has no speaker of its own.
 
-Nothing needs to be configured: the game mixes its sound effects into a FIFO
-(`/tmp/doom-audio-pipe`) and starts a GStreamer pipeline that plays it back
-through the firmware's `mixersink`:
-
 ```
 filesrc location=/tmp/doom-audio-pipe ! <raw 16 bit stereo audio> ! queue ! mixersink
 ```
@@ -47,22 +41,12 @@ GStreamer 0.10 and on newer ones with GStreamer 1.0. If neither can be
 loaded, the game falls back to the external `gst-launch` tool, and if that is
 missing too it simply runs without sound.
 
-### Music
-
-Doom's music is MUS/MIDI, and the Kindle's GStreamer has no MIDI decoder, so
-the game synthesises the music itself: MUS lumps are converted to MIDI and
-played through a SoundFont with [TinySoundFont](https://github.com/schellingb/TinySoundFont),
-into the same mixer as the sound effects.
+Doom uses MIDI music, synthesised using [TinySoundFont](https://github.com/schellingb/TinySoundFont) library.
 
 This needs a SoundFont file. Put `simple.sf2` (the TimGM6mb General MIDI
 soundfont shipped with this repository) next to the `doom` binary, ie. in
 `/mnt/us/extensions/doom/` for the KUAL extension. Without it the game runs
 with sound effects only and says so at startup.
-
-Synthesis is the most expensive thing the port does per sample, so music is
-rendered at half the output rate by default and interpolated up; `-musicrate`
-raises that, and `-nomusic` turns music off entirely if it costs too many
-frames.
 
 The following command line parameters are available for troubleshooting:
 
